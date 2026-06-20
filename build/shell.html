@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>FM · RETRO 16-BIT FOOTBALL MANAGER</title>
+<style>
+/* =====================================================================
+ * FM — Retro SEGA 16-bit design system
+ * Palette mirrors FM.COLORS (contract.js). Keep hex values in sync.
+ * ===================================================================== */
+:root {
+  /* core */
+  --fm-bg0:        #0a0e14;
+  --fm-bg1:        #101820;
+  --fm-bg2:        #16202c;
+  --fm-ink:        #d8f8e0;
+  --fm-ink-dim:    #7fae8c;
+  --fm-grid:       #1d2b24;
+  /* pitch */
+  --fm-pitch-dark: #0d3b1e;
+  --fm-pitch-light:#11521f;
+  --fm-pitch-line: #bdf5c8;
+  --fm-ball:       #f7f7d0;
+  /* neon accents */
+  --fm-accent:     #39ff14;
+  --fm-accent2:    #00e5ff;
+  --fm-warn:       #ffd60a;
+  --fm-danger:     #ff3864;
+  --fm-gold:       #ffcf40;
+  --fm-purple:     #b14aed;
+  /* scoreboard */
+  --fm-board-bg:   #1a0f00;
+  --fm-board-lit:  #ff7b00;
+  --fm-board-dim:  #3a2200;
+  /* type */
+  --fm-font: 'Courier New', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --fm-fs:   14px;
+  --fm-gap:  8px;
+  --fm-radius: 2px;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: var(--fm-bg0);
+  color: var(--fm-ink);
+  font-family: var(--fm-font);
+  font-size: var(--fm-fs);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  image-rendering: pixelated;
+}
+img, canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* ---- CRT scanline + vignette overlay -------------------------------- */
+.fm-crt { position: relative; }
+.fm-crt::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.22) 3px,
+      rgba(0,0,0,0.22) 3px
+    ),
+    radial-gradient(120% 120% at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
+  mix-blend-mode: multiply;
+}
+@keyframes fm-flicker { 0%,100%{opacity:1;} 50%{opacity:0.97;} }
+.fm-crt > #app { animation: fm-flicker 6s infinite steps(60); }
+
+/* ---- App shell ------------------------------------------------------ */
+.fm-app {
+  display: flex; flex-direction: column;
+  min-height: 100vh; max-width: 980px; margin: 0 auto;
+  background: var(--fm-bg0);
+  border-left: 2px solid var(--fm-grid);
+  border-right: 2px solid var(--fm-grid);
+}
+
+/* ---- Top navigation ------------------------------------------------- */
+.fm-nav {
+  display: flex; flex-wrap: wrap; gap: 2px;
+  padding: 6px 8px;
+  background: var(--fm-bg1);
+  border-bottom: 2px solid var(--fm-accent);
+  position: sticky; top: 0; z-index: 50;
+}
+.fm-nav__brand {
+  color: var(--fm-accent); font-weight: bold; margin-right: 12px;
+  text-shadow: 0 0 6px var(--fm-accent);
+  align-self: center;
+}
+.fm-nav__item {
+  padding: 4px 8px; cursor: pointer; color: var(--fm-ink-dim);
+  border: 1px solid transparent; background: transparent;
+  font-family: inherit; font-size: 12px; text-transform: uppercase;
+}
+.fm-nav__item:hover { color: var(--fm-ink); border-color: var(--fm-grid); }
+.fm-nav__item--active {
+  color: var(--fm-bg0); background: var(--fm-accent);
+  border-color: var(--fm-accent); font-weight: bold;
+}
+
+/* ---- Screen container ----------------------------------------------- */
+.fm-screen { flex: 1; padding: 12px; }
+
+/* ---- Panels & layout ------------------------------------------------ */
+.fm-panel {
+  background: var(--fm-bg1); border: 1px solid var(--fm-grid);
+  border-radius: var(--fm-radius); padding: 10px; margin-bottom: var(--fm-gap);
+}
+.fm-panel--raised {
+  background: var(--fm-bg2);
+  box-shadow: 0 2px 0 #000, inset 0 0 0 1px var(--fm-grid);
+}
+.fm-panel__title {
+  color: var(--fm-accent2); font-size: 12px; margin: 0 0 8px;
+  border-bottom: 1px dashed var(--fm-grid); padding-bottom: 4px;
+}
+.fm-row { display: flex; gap: var(--fm-gap); flex-wrap: wrap; }
+.fm-col { display: flex; flex-direction: column; gap: var(--fm-gap); flex: 1; }
+.fm-grid { display: grid; gap: var(--fm-gap); grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); }
+
+/* ---- Buttons -------------------------------------------------------- */
+.fm-btn {
+  font-family: inherit; font-size: 12px; text-transform: uppercase;
+  cursor: pointer; padding: 6px 12px; color: var(--fm-ink);
+  background: var(--fm-bg2); border: 1px solid var(--fm-ink-dim);
+  border-radius: var(--fm-radius); letter-spacing: 1px;
+  box-shadow: 0 2px 0 #000;
+}
+.fm-btn:hover { border-color: var(--fm-accent); color: var(--fm-accent); }
+.fm-btn:active { transform: translateY(2px); box-shadow: none; }
+.fm-btn--primary {
+  background: var(--fm-accent); color: var(--fm-bg0); border-color: var(--fm-accent);
+  font-weight: bold; text-shadow: none;
+}
+.fm-btn--primary:hover { color: var(--fm-bg0); filter: brightness(1.1); }
+.fm-btn--danger { border-color: var(--fm-danger); color: var(--fm-danger); }
+.fm-btn--ghost { background: transparent; border-color: var(--fm-grid); }
+.fm-btn[disabled] { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+/* ---- Cards ---------------------------------------------------------- */
+.fm-card {
+  background: var(--fm-bg2); border: 1px solid var(--fm-grid);
+  border-radius: var(--fm-radius); padding: 8px;
+}
+.fm-card--player { border-left: 3px solid var(--fm-accent2); }
+
+/* ---- Stats ---------------------------------------------------------- */
+.fm-stat { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.fm-stat__label { color: var(--fm-ink-dim); font-size: 11px; }
+.fm-stat__value { color: var(--fm-ink); font-weight: bold; }
+
+/* ---- Badges / pills ------------------------------------------------- */
+.fm-badge {
+  display: inline-block; padding: 1px 6px; font-size: 10px;
+  border: 1px solid var(--fm-ink-dim); border-radius: 10px; color: var(--fm-ink-dim);
+}
+.fm-badge--gold { color: var(--fm-gold); border-color: var(--fm-gold); text-shadow: 0 0 4px var(--fm-gold); }
+.fm-pill {
+  display: inline-block; padding: 1px 5px; font-size: 10px; font-weight: bold;
+  background: var(--fm-grid); color: var(--fm-ink); border-radius: var(--fm-radius);
+}
+
+/* ---- Scoreboard (amber 7-seg CRT) ----------------------------------- */
+.fm-scoreboard {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  background: var(--fm-board-bg); border: 2px solid var(--fm-board-dim);
+  border-radius: var(--fm-radius); padding: 10px 16px; margin-bottom: var(--fm-gap);
+  box-shadow: inset 0 0 24px rgba(0,0,0,0.8);
+}
+.fm-scoreboard__team { color: var(--fm-board-lit); font-weight: bold; min-width: 64px; text-align: center; }
+.fm-scoreboard__score {
+  font-size: 28px; color: var(--fm-board-lit); font-weight: bold;
+  text-shadow: 0 0 8px var(--fm-board-lit); letter-spacing: 4px;
+}
+.fm-scoreboard__clock {
+  color: var(--fm-warn); font-size: 14px; padding: 2px 8px;
+  border: 1px solid var(--fm-board-dim); border-radius: var(--fm-radius);
+}
+.fm-seg { font-variant-numeric: tabular-nums; letter-spacing: 3px; }
+.fm-ticker {
+  width: 100%; overflow: hidden; white-space: nowrap; color: var(--fm-accent2);
+  font-size: 11px; padding: 4px 0; border-top: 1px dashed var(--fm-grid); margin-top: 6px;
+}
+
+/* ---- League table & squad list -------------------------------------- */
+.fm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fm-table__head th {
+  text-align: left; color: var(--fm-accent2); font-size: 10px;
+  border-bottom: 1px solid var(--fm-grid); padding: 4px 6px;
+}
+.fm-table__row { border-bottom: 1px solid rgba(255,255,255,0.04); }
+.fm-table__row:hover { background: var(--fm-bg2); }
+.fm-table__row--me { background: rgba(57,255,20,0.10); }
+.fm-table__row--me .fm-table__cell:first-child { border-left: 3px solid var(--fm-accent); }
+.fm-table__row--promo .fm-table__cell:first-child { border-left: 3px solid var(--fm-gold); }
+.fm-table__row--releg .fm-table__cell:first-child { border-left: 3px solid var(--fm-danger); }
+.fm-table__cell { padding: 4px 6px; color: var(--fm-ink); }
+
+/* ---- Pitch ---------------------------------------------------------- */
+.fm-pitch {
+  background: var(--fm-pitch-dark); border: 2px solid var(--fm-grid);
+  border-radius: var(--fm-radius); padding: 4px; position: relative;
+}
+.fm-pitch__canvas {
+  display: block; width: 100%; height: auto; background: var(--fm-pitch-dark);
+  image-rendering: pixelated;
+}
+.fm-pitch__hud {
+  position: absolute; top: 6px; left: 6px; right: 6px;
+  display: flex; justify-content: space-between; font-size: 10px; color: var(--fm-pitch-line);
+  pointer-events: none;
+}
+
+/* ---- Player card / attributes --------------------------------------- */
+.fm-player { background: var(--fm-bg2); border: 1px solid var(--fm-grid); padding: 10px; }
+.fm-player__name { color: var(--fm-accent); font-size: 16px; font-weight: bold; }
+.fm-player__pos { color: var(--fm-accent2); font-size: 11px; }
+.fm-attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin-top: 8px; }
+.fm-attr { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.fm-attr > span:first-child { flex: 1; color: var(--fm-ink-dim); }
+.fm-attr__bar { width: 60px; height: 8px; background: var(--fm-grid); position: relative; }
+.fm-attr__bar > i { position: absolute; inset: 0 auto 0 0; display: block; height: 100%; background: var(--fm-ink-dim); }
+.fm-attr--good .fm-attr__bar > i { background: var(--fm-accent); }
+.fm-attr--ok   .fm-attr__bar > i { background: var(--fm-warn); }
+.fm-attr--low  .fm-attr__bar > i { background: var(--fm-danger); }
+
+/* ---- News ----------------------------------------------------------- */
+.fm-news { border-left: 3px solid var(--fm-grid); padding: 6px 10px; margin-bottom: 4px; background: var(--fm-bg1); }
+.fm-news--unread { border-left-color: var(--fm-accent2); }
+.fm-news__title { color: var(--fm-ink); font-weight: bold; font-size: 12px; }
+.fm-news__body  { color: var(--fm-ink-dim); font-size: 11px; text-transform: none; }
+.fm-link { color: var(--fm-accent2); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.fm-link:hover { color: var(--fm-accent); }
+
+/* ---- Money ---------------------------------------------------------- */
+.fm-money { color: var(--fm-warn); font-weight: bold; }
+.fm-money--neg { color: var(--fm-danger); }
+
+/* ---- Toast ---------------------------------------------------------- */
+.fm-toast {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+  background: var(--fm-bg2); border: 1px solid var(--fm-accent);
+  color: var(--fm-ink); padding: 8px 16px; z-index: 9000;
+  box-shadow: 0 0 12px rgba(57,255,20,0.4); font-size: 12px;
+}
+.fm-toast--danger { border-color: var(--fm-danger); box-shadow: 0 0 12px rgba(255,56,100,0.4); }
+
+/* ---- Utilities ------------------------------------------------------ */
+.fm-pixel { font-family: var(--fm-font); image-rendering: pixelated; }
+.fm-hidden { display: none !important; }
+.fm-center { text-align: center; }
+.fm-title-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 60vh; }
+.fm-title-screen h1 {
+  font-size: 40px; color: var(--fm-accent); margin: 0;
+  text-shadow: 4px 4px 0 var(--fm-purple), 0 0 18px var(--fm-accent);
+  letter-spacing: 6px;
+}
+.fm-title-screen h2 { color: var(--fm-accent2); font-size: 14px; margin: 0; letter-spacing: 4px; }
+
+/* ---- Language toggle (nav, top-right) -------------------------------- */
+.fm-lang {
+  display: inline-flex; gap: 2px; margin-left: auto; align-self: center;
+  border: 1px solid var(--fm-grid); border-radius: var(--fm-radius); padding: 1px;
+}
+.fm-lang__btn {
+  font-family: inherit; font-size: 11px; cursor: pointer; padding: 2px 7px;
+  background: transparent; border: 0; color: var(--fm-ink-dim);
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.fm-lang__btn:hover { color: var(--fm-ink); }
+.fm-lang__btn--active { background: var(--fm-accent2); color: var(--fm-bg0); font-weight: bold; }
+
+/* ---- Data disclaimer banner ----------------------------------------- */
+.fm-disclaimer {
+  border: 1px solid var(--fm-warn); border-left-width: 3px;
+  background: rgba(255,214,10,0.06); color: var(--fm-ink-dim);
+  font-size: 11px; line-height: 1.5; padding: 8px 10px; margin-bottom: var(--fm-gap);
+  text-transform: none; letter-spacing: 0.2px; border-radius: var(--fm-radius);
+}
+.fm-disclaimer__title {
+  color: var(--fm-warn); font-weight: bold; font-size: 11px;
+  text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; display: block;
+}
+
+/* ---- League / team selectors (new-game) ----------------------------- */
+.fm-select-grid {
+  display: grid; gap: var(--fm-gap);
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+.fm-select-card {
+  background: var(--fm-bg2); border: 1px solid var(--fm-grid);
+  border-radius: var(--fm-radius); padding: 8px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.fm-select-card:hover { border-color: var(--fm-accent2); }
+.fm-select-card--active {
+  border-color: var(--fm-accent); box-shadow: 0 0 0 1px var(--fm-accent), 0 0 10px rgba(57,255,20,0.25);
+}
+.fm-select-card__name { color: var(--fm-ink); font-weight: bold; font-size: 12px; }
+.fm-select-card__meta { color: var(--fm-ink-dim); font-size: 10px; }
+.fm-select-card__kit {
+  display: inline-flex; gap: 2px; align-items: center;
+}
+.fm-select-card__kit i {
+  width: 10px; height: 10px; display: inline-block; border: 1px solid var(--fm-grid);
+}
+
+/* ---- DB import/export & data-edit panel ----------------------------- */
+.fm-data-io { display: flex; flex-direction: column; gap: var(--fm-gap); }
+.fm-textarea {
+  width: 100%; min-height: 96px; resize: vertical;
+  font-family: var(--fm-font); font-size: 11px; line-height: 1.4;
+  background: var(--fm-bg0); color: var(--fm-ink); border: 1px solid var(--fm-grid);
+  border-radius: var(--fm-radius); padding: 8px; text-transform: none; letter-spacing: 0;
+}
+.fm-textarea:focus { outline: none; border-color: var(--fm-accent2); }
+.fm-field { display: flex; flex-direction: column; gap: 3px; margin-bottom: var(--fm-gap); }
+.fm-field__label { color: var(--fm-ink-dim); font-size: 10px; text-transform: uppercase; }
+.fm-input, .fm-number {
+  font-family: var(--fm-font); font-size: 12px; padding: 5px 8px;
+  background: var(--fm-bg0); color: var(--fm-ink); border: 1px solid var(--fm-grid);
+  border-radius: var(--fm-radius); text-transform: none; letter-spacing: 0;
+}
+.fm-input:focus, .fm-number:focus { outline: none; border-color: var(--fm-accent2); }
+</style>
+</head>
+<body>
+<div class="fm-crt">
+  <div id="app" class="fm-app">
+
+    <!-- Top navigation: ui.js populates / activates items -->
+    <nav id="nav" class="fm-nav">
+      <span class="fm-nav__brand">FM&nbsp;16</span>
+      <!-- ui.js injects .fm-nav__item buttons here -->
+    </nav>
+
+    <!-- Main content area: every screen renders into here -->
+    <main id="screen" class="fm-screen">
+      <div class="fm-title-screen">
+        <h1>FM&nbsp;16</h1>
+        <h2>RETRO FOOTBALL MANAGER</h2>
+        <p class="fm-center" style="color:var(--fm-ink-dim)">LOADING&nbsp;MODULES…</p>
+      </div>
+    </main>
+
+  </div>
+</div>
+
+<!-- ===================================================================
+     MODULE INJECTION POINTS — load order is FIXED.
+     The assemble step replaces each marker line with that module's
+     <script>…</script>. Each marker is on its own line, exact format.
+     =================================================================== -->
+<!-- MODULE:contract -->
+<!-- MODULE:i18n -->
+<!-- MODULE:bilingual -->
+<!-- MODULE:db-epl -->
+<!-- MODULE:db-laliga -->
+<!-- MODULE:db-seriea -->
+<!-- MODULE:db-bundesliga -->
+<!-- MODULE:db-ligue1 -->
+<!-- MODULE:db-eredivisie -->
+<!-- MODULE:db-nations -->
+<!-- MODULE:data -->
+<!-- MODULE:ratings -->
+<!-- MODULE:tactics -->
+<!-- MODULE:match -->
+<!-- MODULE:pitch -->
+<!-- MODULE:season -->
+<!-- MODULE:transfer -->
+<!-- MODULE:training -->
+<!-- MODULE:youth -->
+<!-- MODULE:scout -->
+<!-- MODULE:events -->
+<!-- MODULE:save -->
+<!-- MODULE:ui -->
+<!-- MODULE:ui-patch -->
+
+<script>
+/* Boot once every module script has executed. */
+(function () {
+  function go() { if (window.FM && typeof window.FM.boot === 'function') window.FM.boot(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+  else go();
+})();
+</script>
+</body>
+</html>
